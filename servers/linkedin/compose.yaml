@@ -1,0 +1,75 @@
+# LinkedIn via linkedin-mcp-server (https://github.com/stickerdaniel/linkedin-mcp-server),
+# upstream's published image plus Debian security updates (servers/linkedin/Dockerfile).
+# It drives a real Chromium (headed, on an Xvfb display inside the container)
+# with your LinkedIn session; there is no API key.
+# The session (cookies + derived browser profile) lives on the linkedin-data
+# volume and is created once with the login viewer (servers/linkedin/README.md).
+# Policy is set here, in git: `environment` overrides env_file.
+services:
+  gateway:
+    networks: [linkedin-backend]
+
+  linkedin:
+    # Upstream's pinned image + Debian security updates + CHROME_PATH
+    # (servers/linkedin/Dockerfile).
+    build: ./servers/linkedin
+    image: mcp-host/linkedin:local
+    # Passed to upstream's entrypoint (tini → Xvfb supervisor → python -m linkedin_mcp_server).
+    command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000", "--path", "/mcp"]
+    # Upstream's pwuser: the image's profile dir and browser cache belong to it.
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    env_file:
+      - path: ${MCP_SECRETS_DIR:-/etc/mcp-host}/linkedin.env
+        required: true
+    environment:
+      LOG_LEVEL: WARNING
+      # No PyPI update check (tool results would carry upgrade notices).
+      LINKEDIN_MCP_CHECK_FOR_UPDATES: "off"
+      # DNS-rebinding protection: upstream refuses any Host but localhost with
+      # 421; allow exactly the public name the gateway forwards.
+      FASTMCP_HTTP_ALLOWED_HOSTS: '["linkedin-mcp.fabiserver.de"]'
+      FASTMCP_HTTP_ALLOWED_ORIGINS: '["https://linkedin-mcp.fabiserver.de"]'
+    volumes:
+      # Session cookies and the derived Chromium profile. Back up or re-login.
+      - linkedin-data:/home/pwuser/.linkedin-mcp
+    tmpfs:
+      # Chromium/fontconfig caches outside the session volume.
+      - /home/pwuser/.cache:size=256m,uid=1000,gid=1000,mode=0700
+      - /home/pwuser/.config:size=16m,uid=1000,gid=1000,mode=0700
+      - /home/pwuser/.local:size=16m,uid=1000,gid=1000,mode=0700
+      # Xvfb sockets/lock, Chromium temp files.
+      - /tmp:size=512m,mode=1777
+    # Chromium renders into /dev/shm; Docker's default 64 MB crashes tabs.
+    shm_size: 512m
+    networks: [linkedin-backend, linkedin-egress]
+    cpus: 2.0
+    mem_limit: 2g
+    # Counts threads; Chromium alone uses a few hundred.
+    pids_limit: 1024
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  linkedin-data: {}
+
+networks:
+  # gateway <-> linkedin. No egress.
+  linkedin-backend:
+    internal: true
+  # Chromium -> linkedin.com (HTTPS). Only linkedin joins it.
+  linkedin-egress:
+    driver_opts:
+      com.docker.network.bridge.name: mcp-linkedin-eg

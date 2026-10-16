@@ -4,7 +4,9 @@ Self-hosted MCP servers on a home server, reachable from claude.ai (web and
 mobile) and Claude Code through one Cloudflare MCP server portal. First
 server: a GMX mailbox, **read + drafts only**. Second: Garmin Connect
 (`servers/garmin`, all tools, see its README). Third: a Zotero library through
-the Zotero web API (`servers/zotero`, see its README).
+the Zotero web API (`servers/zotero`, see its README). Fourth: LinkedIn through
+a Chromium on a virtual display with your session (`servers/linkedin`, read tools
+only, see its README).
 
 ```
 claude.ai / mobile / Claude Code

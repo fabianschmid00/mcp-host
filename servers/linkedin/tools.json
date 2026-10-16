@@ -1,0 +1,30 @@
+{
+  "server_id": "linkedin",
+  "hostname": "linkedin-mcp.fabiserver.de",
+  "comment": "Portal allowlist (default_disabled: true): the 18 read tools of linkedin-mcp-server 4.27.0. The two tools that act as you on LinkedIn are hidden; to enable them, move them to allow AND ask (servers/linkedin/README.md). New upstream tools stay hidden until added here.",
+  "allow": [
+    "get_my_profile",
+    "get_person_profile",
+    "get_sidebar_profiles",
+    "search_people",
+    "get_company_profile",
+    "get_company_posts",
+    "get_company_employees",
+    "search_companies",
+    "search_jobs",
+    "get_saved_jobs",
+    "get_job_details",
+    "get_job_apply_url",
+    "get_feed",
+    "search_posts",
+    "get_inbox",
+    "get_conversation",
+    "search_conversations",
+    "close_session"
+  ],
+  "ask": [],
+  "never": [
+    "send_message",
+    "connect_with_person"
+  ]
+}

@@ -157,6 +157,19 @@ if PyJWT ≥ 2.14.0 and anyio ≥ 4.14.2 are in, delete both entries from
 | trivy | done, CI | 0 CRITICAL; 2 HIGH (`jaraco.context` CVE-2026-23949, `wheel` CVE-2026-24049), both in pip/setuptools' vendored packages, not imported by the server |
 | API key + real library in claude.ai | pending: user | `servers/zotero/README.md` (the sandbox could not reach api.zotero.org) |
 
+## linkedin (`servers/linkedin`, 2026-10-16, local build on the pinned upstream image)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Image | done, CI | `stickerdaniel/linkedin-mcp-server:4.27.0@sha256:6b94a5a4…` (2.1 GB, Debian 12, Python 3.13.13, FastMCP 4.0.10, Chromium 1243) + `servers/linkedin/Dockerfile` |
+| trivy | done, CI | upstream image: 2 CRITICAL (GnuTLS CVE-2026-33845/42010) + 9 HIGH (GnuTLS, pcre2, OpenSSL), all fixable; local build: **0** HIGH/CRITICAL |
+| Gateway checks incl. cross-server tokens | done, CI | `./mcp verify linkedin`: all pass; every other server's token → 401 on the linkedin host, linkedin's → 401 on zotero |
+| Full MCP session | done | `tools/list` → **20** tools = `tools.json` `allow` (18) + `never` (2); without a session a tool call returns "No valid LinkedIn session is available in Docker…" (no crash) |
+| Host/Origin check (DNS rebinding) | done | `Host: evil.example` → 421, `Host: linkedin:8000` → 421, `Origin: https://evil.example` → 403, public Host → 200 |
+| Hardening | done, CI | `./mcp inspect`: `1000:1000` (upstream's pwuser), read-only rootfs, caps ALL dropped, no-new-privileges, no ports |
+| Login under the hardening, fresh volume | done | `./mcp dc run --rm -p 127.0.0.1:6080:6080 linkedin --login --login-viewer`: Xvfb, Chromium and the viewer start, the viewer URL is printed; navigation then fails only on the sandbox's TLS-intercepting proxy (`ERR_CERT_AUTHORITY_INVALID`). Without `CHROME_PATH` it hung in Patchright's installer (lock in read-only `/opt/patchright`) |
+| Real login, session in claude.ai | pending: user | `servers/linkedin/README.md` |
+
 ## On the VM (fill in)
 
 | Check | Result |

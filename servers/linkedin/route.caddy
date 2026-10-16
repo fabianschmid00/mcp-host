@@ -1,0 +1,3 @@
+http://linkedin-mcp.fabiserver.de:8080 {
+	import mcp_route {$LINKEDIN_UPSTREAM_TOKEN} linkedin:8000
+}
