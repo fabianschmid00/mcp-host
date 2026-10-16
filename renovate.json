@@ -11,6 +11,11 @@
       "prBodyNotes": ["Check the upstream changelog for new tools or changed policy env vars before merging. New tools stay hidden by the portal allowlist."]
     },
     {
+      "description": "zotero-mcp bumps: upstream renames and merges tools between minor versions.",
+      "matchPackageNames": ["ghcr.io/54yyyu/zotero-mcp"],
+      "prBodyNotes": ["Compare the new tools/list with servers/zotero/tools.json (new tools stay hidden by the portal allowlist) and check the changelog for new env vars."]
+    },
+    {
       "description": "garmin_mcp bumps: drop entries from servers/garmin/requirements-overrides.txt that upstream's uv.lock now covers.",
       "matchDepNames": ["garmin_mcp"],
       "prBodyNotes": ["Re-check servers/garmin/requirements-overrides.txt against the new uv.lock, and review new tools (all tools are exposed)."]

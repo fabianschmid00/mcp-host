@@ -144,6 +144,19 @@ if PyJWT ≥ 2.14.0 and anyio ≥ 4.14.2 are in, delete both entries from
 | `./mcp remove garmin` keeps her tokens | done | after removal only `mcp-host_garmin-alina-data` remained (prefix-match bug fixed) |
 | Her login + data in claude.ai | pending: user | `servers/garmin-alina/README.md` |
 
+## zotero (`servers/zotero`, 2026-10-16, real pinned image)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Image | done, CI | `ghcr.io/54yyyu/zotero-mcp:0.15.0-core@sha256:9b0d51f4…`, 392 MB, Python 3.10.22, FastMCP 4.1.0, starts as 10001 with a read-only rootfs |
+| Gateway checks incl. cross-server tokens | done, CI | `./mcp verify zotero`: all pass; gmx/garmin/garmin-alina tokens → 401 on the zotero host |
+| Full MCP session | done | `tools/list` → **43** tools = `tools.json` `allow` (41) + `never` (2); without a key a tool call returns "Missing required environment variables" (no crash) |
+| Policy can't be widened from `zotero.env` | done | with `ZOTERO_LOCAL=true` and `ZOTERO_MCP_TOOLSETS=all` added to `zotero.env`: still 43 tools, calls still go to the web API |
+| Host/Origin check (DNS rebinding) | done | `Host: evil.example` → 421, `Host: zotero:8000` → 421, `Origin: https://evil.example` → 403, public Host → 200 |
+| Hardening | done, CI | `./mcp inspect`: `10001:10001`, read-only rootfs, caps ALL dropped, no-new-privileges, no ports |
+| trivy | done, CI | 0 CRITICAL; 2 HIGH (`jaraco.context` CVE-2026-23949, `wheel` CVE-2026-24049), both in pip/setuptools' vendored packages, not imported by the server |
+| API key + real library in claude.ai | pending: user | `servers/zotero/README.md` (the sandbox could not reach api.zotero.org) |
+
 ## On the VM (fill in)
 
 | Check | Result |

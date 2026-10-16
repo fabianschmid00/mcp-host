@@ -8,6 +8,7 @@
 | Mailbox content | GMX; transiently in `gmx` RAM (metadata index on tmpfs) and in Claude conversations | Privacy |
 | Garmin OAuth tokens | `garmin-data` Docker volume (`/data/tokens`), the `garmin` container | Full Garmin Connect account access for ~6 months |
 | Alina's Garmin OAuth tokens | `garmin-alina-data` volume, the `garmin-alina` container | Full access to **her** Garmin account (incl. health data) for ~6 months |
+| Zotero API key | `/etc/mcp-host/zotero.env`, env of the `zotero` container | Whatever the key was granted on zotero.org: read (and write, if enabled) access to your Zotero library |
 | Upstream tokens | `/etc/mcp-host/gateway.env`, the portal's server entries | Direct access to that MCP server, bypassing the portal's login |
 | Tunnel token | `/etc/mcp-host/tunnel.env` | Someone else can serve traffic for the tunnel's hostnames |
 
@@ -59,6 +60,11 @@ attachment allow-root. Even then keep `send_email` on **Ask** and check
   malicious instruction in Garmin data, or a mistake, could delete workouts,
   courses, weigh-ins or food logs. Keep the tools listed in
   `servers/garmin/tools.json` → `ask` on **Ask** in claude.ai.
+- **Zotero: file paths and deletes.** `add_item`/`attach_file` upload any
+  file the process can read, including `/proc/self/environ` (the API key), into
+  a library the key can write to; deletes and merges change your library. Keep
+  the tools in `servers/zotero/tools.json` → `ask` on **Ask**, and give the key
+  no write access to group libraries other people can read.
 - **docker group = root.** Anyone in it can read every secret via `docker inspect`.
   The VM has one admin.
 
@@ -70,6 +76,7 @@ attachment allow-root. Even then keep `send_email` on **Ask** and check
 | Upstream token per server | `gateway.env` (`<NAME>_UPSTREAM_TOKEN`) | portal server entry (Custom headers) |
 | Garmin OAuth tokens | volume `mcp-host_garmin-data` | nowhere (re-create with the auth CLI) |
 | Alina's Garmin OAuth tokens | volume `mcp-host_garmin-alina-data` | nowhere (she re-runs the auth CLI) |
+| Zotero API key | `zotero.env` (`ZOTERO_API_KEY`) | zotero.org (Settings → Security; the key itself is shown only once) |
 | Tunnel token | `tunnel.env` (`TUNNEL_TOKEN`) | Cloudflare (retrievable from the dashboard) |
 
 Nothing secret is ever committed: `.gitignore` excludes `*.env`, CI and the
@@ -80,6 +87,7 @@ pre-commit hook run gitleaks.
 | Secret | Steps |
 |---|---|
 | Garmin OAuth tokens | `./mcp dc run --rm -it --entrypoint garmin-mcp-auth garmin --force-reauth` → `./mcp restart garmin` |
+| Zotero API key | zotero.org → Settings → Security → create a new key with the same permissions → `zotero.env` → `./mcp up` → delete the old key |
 | GMX app password | GMX → Anwendungsspezifische Passwörter → create a new one → put it in `gmx.env` → `./mcp up` (recreates `gmx`) → delete the old one in GMX |
 | Upstream token | `./mcp token gmx --rotate` → paste the printed JSON into the portal server's Custom headers → `./mcp restart gateway` → `./mcp verify gmx --public` (short outage between the two edits) |
 | Tunnel token | Tunnel → **Refresh token** (or delete + recreate the tunnel and its public hostnames) → `tunnel.env` → `./mcp up` |
@@ -91,6 +99,7 @@ Rotate everything once a year, and immediately if the VM or a backup may have le
 1. `./mcp down`.
 2. GMX: delete the `mcp-homelab` app password (this alone cuts all mail access).
    Garmin: change the Garmin password (invalidates the stored OAuth tokens).
+   Zotero: delete the `mcp-host` key on zotero.org.
 3. Cloudflare: disable the portal's Access policy, or delete the tunnel.
 4. claude.ai: remove the connector.
 

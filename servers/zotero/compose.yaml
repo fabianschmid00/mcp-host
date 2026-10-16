@@ -1,0 +1,67 @@
+# Zotero library via zotero-mcp (https://github.com/54yyyu/zotero-mcp), upstream's
+# published "core" image (no semantic search / PyMuPDF extras).
+# The VM has no Zotero desktop, so this uses the Zotero **web API** only:
+# ZOTERO_API_KEY + ZOTERO_LIBRARY_ID come from $MCP_SECRETS_DIR/zotero.env.
+# What the key may do (read-only vs. write) is set on zotero.org when you create
+# it; see servers/zotero/README.md. Everything else is fixed here, in git:
+# `environment` overrides env_file, so nothing in zotero.env can change it.
+services:
+  gateway:
+    networks: [zotero-backend]
+
+  zotero:
+    image: ghcr.io/54yyyu/zotero-mcp:0.15.0-core@sha256:9b0d51f4bed496f0b555ffea4f413ba16e1930e2941039221a3bc74620ea1491
+    # Passed to upstream's entrypoint, which runs `zotero-mcp serve …`.
+    command: ["serve", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    env_file:
+      - path: ${MCP_SECRETS_DIR:-/etc/mcp-host}/zotero.env
+        required: true
+    environment:
+      # tmpfs: config.json and the item-type schema cache. Nothing persists.
+      HOME: /config
+      # Web API only. There is no local Zotero app to talk to.
+      ZOTERO_LOCAL: "false"
+      ZOTERO_LOCAL_WRITE: "false"
+      # Core tools + these groups. Not: semantic/search-admin (not in the core
+      # image), pdf-geometry (needs PyMuPDF), scite, feeds, and the ChatGPT
+      # search/fetch pair that is otherwise switched on for HTTP transports.
+      ZOTERO_MCP_TOOLSETS: "none,-semantic,libraries,relations,duplicates,discovery,-chatgpt-connector"
+      # DNS-rebinding protection: the gateway forwards the public Host header.
+      FASTMCP_HTTP_HOST_ORIGIN_PROTECTION: "true"
+      FASTMCP_HTTP_ALLOWED_HOSTS: '["zotero-mcp.fabiserver.de"]'
+      FASTMCP_HTTP_ALLOWED_ORIGINS: '["https://zotero-mcp.fabiserver.de"]'
+      PYTHONUNBUFFERED: "1"
+    tmpfs:
+      - /config:size=64m,uid=10001,gid=10001,mode=0700
+      # PDFs downloaded for full text / page reads land here.
+      - /tmp:size=256m,mode=1777
+    networks: [zotero-backend, zotero-egress]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # gateway <-> zotero. No egress.
+  zotero-backend:
+    internal: true
+  # zotero -> api.zotero.org, plus DOI/arXiv/Unpaywall/OpenAlex lookups for the
+  # add_by_* and discovery tools (HTTPS). Only zotero joins it.
+  zotero-egress:
+    driver_opts:
+      com.docker.network.bridge.name: mcp-zotero-egr
