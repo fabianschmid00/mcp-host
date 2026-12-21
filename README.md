@@ -3,7 +3,10 @@
 Self-hosted MCP servers on a home server, reachable from claude.ai (web and
 mobile) and Claude Code through one Cloudflare MCP server portal. First
 server: a GMX mailbox, **read + drafts only**. Second: Garmin Connect
-(`servers/garmin`, all tools, see its README).
+(`servers/garmin`, all tools, see its README). `servers/homeassistant` is a
+proxy for Home Assistant's Assist API that claude.ai uses as its **own**
+connector (`https://ha-mcp.fabiserver.de/mcp`, API key), not via the portal;
+see its README.
 
 ```
 claude.ai / mobile / Claude Code

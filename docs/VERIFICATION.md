@@ -144,6 +144,18 @@ if PyJWT ≥ 2.14.0 and anyio ≥ 4.14.2 are in, delete both entries from
 | `./mcp remove garmin` keeps her tokens | done | after removal only `mcp-host_garmin-alina-data` remained (prefix-match bug fixed) |
 | Her login + data in claude.ai | pending: user | `servers/garmin-alina/README.md` |
 
+## homeassistant (2026-12-21, on the VM)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Proxy logic against a fake HA | done, CI | `servers/homeassistant/test_proxy.py`: blocked tools removed, 4 annotations set, token + `/api/mcp/assist` upstream, blocked `tools/call` refused without contacting HA, GET 405, other paths 404, batch 400, HA 401 → 502, no token → 503 |
+| HA's real Assist tool list | done | via the Supervisor: `initialize` 200 JSON (protocol 2025-06-18, stateless), `tools/list` 72 tools; HA's own annotations are `destructiveHint: true` on all of them (hence the proxy); 64 after the `never` list |
+| Gateway checks | done | `./mcp verify`: 401 without/wrong token and on `/mcp/`, 404 on `/nope` and unknown host, cross-server tokens 401 both ways; `initialize` 503 until `HA_TOKEN` is set (expected) |
+| Egress | done | from the container: HA `:8123` → 401 (reachable), HA `:80`, `1.1.1.1`, `ha.fabiserver.de` → blocked; from `gmx`: HA `:8123` → blocked |
+| Hardening | done | `./mcp inspect`: 10001, read-only, caps dropped, no-new-privileges, no ports, pinned digest |
+| `initialize` / `tools/list` / `GetLiveContext` with the real token | pending: user | `host/set-ha-token.sh` (runs `./mcp verify homeassistant`) |
+| Public hostname, claude.ai connector, voice without prompts | pending: user | `servers/homeassistant/README.md` |
+
 ## On the VM (fill in)
 
 | Check | Result |

@@ -10,6 +10,8 @@
 | Alina's Garmin OAuth tokens | `garmin-alina-data` volume, the `garmin-alina` container | Full access to **her** Garmin account (incl. health data) for ~6 months |
 | Upstream tokens | `/etc/mcp-host/gateway.env`, the portal's server entries | Direct access to that MCP server, bypassing the portal's login |
 | Tunnel token | `/etc/mcp-host/tunnel.env` | Someone else can serve traffic for the tunnel's hostnames |
+| HA token of `claude-mcp` (non-admin) | `/etc/mcp-host/homeassistant.env`, env of the `homeassistant` container | Any HA service call on any entity via HA's REST API (non-admin HA users are not scoped) |
+| `homeassistant` connector key (= its upstream token) | `gateway.env`, claude.ai connector settings | Every tool the proxy exposes, **without approval prompts** |
 
 | Adversary | Main controls |
 |---|---|
@@ -18,7 +20,8 @@
 | Stolen claude.ai/Claude Code session | Cloudflare Access: One-time PIN to your address only; 10 min access tokens, 14 day grant, policy re-checked on refresh |
 | Compromised MCP server container | Non-root, read-only rootfs, no capabilities, no-new-privileges, own internal network per server (servers cannot reach each other), no Docker socket, CPU/memory/pid limits |
 | Compromised upstream image | Pinned by digest; updates only via reviewed PRs (Renovate) and `./mcp update`; weekly trivy scan |
-| Other VMs on the LAN | Proxmox firewall: VM cannot reach RFC1918 except router DNS/DHCP; Docker runs in its own VM, not an LXC |
+| Other VMs on the LAN | Proxmox firewall: VM cannot reach RFC1918 except router DNS and `192.168.178.131:8123` (HA, for `homeassistant`); `host/mcp-egress.sh` lets only the `homeassistant` bridge reach HA, and only that port; Docker runs in its own VM, not an LXC |
+| Prompt injection driving the house | `homeassistant` exposes only HA's Assist API (exposed entities), minus the `never` list in `servers/homeassistant/tools.json`; everything it exposes runs without asking (see its README) |
 
 ### Why there is no sending (important)
 
@@ -71,6 +74,7 @@ attachment allow-root. Even then keep `send_email` on **Ask** and check
 | Garmin OAuth tokens | volume `mcp-host_garmin-data` | nowhere (re-create with the auth CLI) |
 | Alina's Garmin OAuth tokens | volume `mcp-host_garmin-alina-data` | nowhere (she re-runs the auth CLI) |
 | Tunnel token | `tunnel.env` (`TUNNEL_TOKEN`) | Cloudflare (retrievable from the dashboard) |
+| HA token (`claude-mcp`) | `homeassistant.env` (`HA_TOKEN`), set with `host/set-ha-token.sh` | HA (revocable under the user's profile) |
 
 Nothing secret is ever committed: `.gitignore` excludes `*.env`, CI and the
 pre-commit hook run gitleaks.
@@ -143,6 +147,14 @@ RAM). A Proxmox backup job of the VM covers both.
 The gateway logs method, host, path, status and duration as JSON, never
 headers or bodies. Never run cloudflared with `--loglevel debug`; it logs all
 request headers, including upstream tokens.
+
+### Egress filter for homeassistant (installed)
+
+`host/mcp-egress.sh` (run by `host/mcp-egress.service` after docker.service)
+puts the bridge `mcp-ha-egress` behind the `MCP-HA` chain: established
+traffic and `192.168.178.131:8123` only, everything else dropped (no DNS,
+no internet). A second DOCKER-USER rule drops traffic to HA from every other
+container. Check: `iptables -S DOCKER-USER; iptables -S MCP-HA`.
 
 ### Optional: port-filtering gmx egress
 

@@ -67,3 +67,17 @@ fabian), recreates the container and runs `./mcp verify homeassistant`.
 **Revoke:** delete the token in HA (claude-mcp → Profile → Security), and/or
 `./mcp token homeassistant --rotate && ./mcp restart gateway` (then update the
 connector's API key).
+
+## Connect claude.ai
+
+1. Cloudflare Zero Trust → Networks → Tunnels → `mcp-host` → Public hostnames
+   → Add: subdomain `ha-mcp`, domain `fabiserver.de`, path empty, service
+   **HTTP** `gateway:8080`. Then `./mcp verify homeassistant --public` (the
+   portal lines of that check are about the portal, not this server).
+2. Copy the connector key to the clipboard (from the PC; never shown):
+   ```bash
+   ssh baba "qm guest exec 103 -- sed -n 's/^HOMEASSISTANT_UPSTREAM_TOKEN=//p' /etc/mcp-host/gateway.env" | python3 -c 'import json,sys;sys.stdout.write(json.load(sys.stdin)["out-data"].strip())' | xsel --clipboard --input
+   ```
+3. claude.ai → Settings → Connectors → Add custom connector: URL
+   `https://ha-mcp.fabiserver.de/mcp`, authentication **API key**,
+   **Authorization: Bearer**, paste. Clear the clipboard afterwards (`xsel -bc`).
