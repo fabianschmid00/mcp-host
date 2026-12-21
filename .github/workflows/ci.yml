@@ -35,7 +35,9 @@ jobs:
         with:
           persist-credentials: false
       - name: shellcheck
-        run: shellcheck -S warning mcp gateway/entrypoint.sh host/bootstrap-guest.sh
+        run: shellcheck -S warning mcp gateway/entrypoint.sh host/bootstrap-guest.sh host/mcp-egress.sh
+      - name: homeassistant proxy (against a fake HA)
+        run: python3 servers/homeassistant/test_proxy.py
 
   stack:
     # Brings up gateway + the real gmx image with dummy credentials (no IMAP
@@ -65,7 +67,8 @@ jobs:
       - name: up (every service except cloudflared)
         run: ./mcp dc up -d --build --wait $(./mcp dc config --services | grep -vx cloudflared)
       - name: verify
-        run: ./mcp verify
+        # homeassistant needs the real HA on the LAN; its proxy is tested in lint.
+        run: ./mcp verify $(./mcp dc config --services | grep -vxE 'cloudflared|gateway|homeassistant')
       - name: inspect
         run: ./mcp inspect
       - name: add/remove round trip
@@ -75,7 +78,7 @@ jobs:
           ./mcp remove citest --yes
           test ! -e servers/citest
           if grep -q CITEST_ "$MCP_SECRETS_DIR/gateway.env"; then echo "token left behind" >&2; exit 1; fi
-          ./mcp verify
+          ./mcp verify $(./mcp dc config --services | grep -vxE 'cloudflared|gateway|homeassistant')
       - name: logs on failure
         if: failure()
         run: ./mcp dc logs --no-color | grep -v -E '[0-9a-f]{64}'

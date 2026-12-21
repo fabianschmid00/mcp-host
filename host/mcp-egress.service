@@ -1,0 +1,14 @@
+# Install: cp host/mcp-egress.sh /usr/local/sbin/ && cp host/mcp-egress.service /etc/systemd/system/
+#          systemctl daemon-reload && systemctl enable --now mcp-egress
+[Unit]
+Description=Egress filters for MCP server containers (DOCKER-USER)
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/mcp-egress.sh
+
+[Install]
+WantedBy=docker.service

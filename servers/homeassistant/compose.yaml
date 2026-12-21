@@ -1,0 +1,59 @@
+# Home Assistant (Assist API) via a tiny proxy (proxy.py, stdlib only) in the
+# pinned python image. The proxy injects HA_TOKEN (the non-admin HA user
+# claude-mcp, from $MCP_SECRETS_DIR/homeassistant.env), hides the tools in
+# tools.json -> never, and marks the rest read-only/non-destructive so claude.ai
+# voice mode does not ask before every call. Details: README.md.
+services:
+  gateway:
+    networks: [homeassistant-backend]
+
+  homeassistant:
+    image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+    command: ["python", "-I", "/app/proxy.py"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    env_file:
+      - path: ${MCP_SECRETS_DIR:-/etc/mcp-host}/homeassistant.env # HA_TOKEN=…
+        required: true
+    environment:
+      # Non-secret settings live here (they override env_file).
+      HA_URL: http://192.168.178.131:8123
+      HA_PATH: /api/mcp/assist
+      POLICY_FILE: /etc/ha-proxy/tools.json
+      PORT: "8080"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./servers/homeassistant/proxy.py:/app/proxy.py:ro
+      - ./servers/homeassistant/tools.json:/etc/ha-proxy/tools.json:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    networks: [homeassistant-backend, homeassistant-egress]
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # gateway <-> homeassistant. No egress.
+  homeassistant-backend:
+    internal: true
+  # homeassistant -> 192.168.178.131:8123 only: host/mcp-egress.sh (DOCKER-USER)
+  # drops everything else from this bridge, and the Proxmox firewall of the VM
+  # allows exactly that one LAN destination.
+  homeassistant-egress:
+    driver_opts:
+      com.docker.network.bridge.name: mcp-ha-egress

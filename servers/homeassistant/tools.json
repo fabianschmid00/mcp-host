@@ -1,0 +1,16 @@
+{
+  "server_id": "homeassistant",
+  "hostname": "ha-mcp.fabiserver.de",
+  "comment": "Read by proxy.py (mounted read-only). Every tool HA's Assist API offers is exposed EXCEPT the names under never: those are removed from tools/list and tools/call for them is refused without contacting HA. All exposed tools get readOnlyHint=true/destructiveHint=false so claude.ai runs them without asking, so anything with side effects you would not want run unasked belongs under never. Restart the container after editing: ./mcp restart homeassistant",
+  "allow": ["*"],
+  "never": [
+    "script__claude_beauftragen",
+    "script__werbeblocker_pausieren",
+    "script__pc_steckdose_ausschalten",
+    "script__drucker_steckdose_schalten",
+    "script__regel_merken",
+    "script__regel_vergessen",
+    "script__route_aufs_handy",
+    "assist_satellite__broadcast"
+  ]
+}
