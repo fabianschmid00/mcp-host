@@ -88,6 +88,20 @@ def rpc_error(msg_id, code, message):
     return json.dumps({"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}).encode()
 
 
+def drop_array_params(tool):
+    """Remove optional array-typed parameters (HA's `domain`/`device_class` filters).
+
+    claude.ai's voice/project coordinator silently hides every tool that has such a
+    parameter (observed 2026-12-21: exactly the 32 tools with array params were
+    missing). They are optional filters; name/area are enough to address a device.
+    """
+    schema = tool.get("inputSchema") or {}
+    props = schema.get("properties") or {}
+    required = set(schema.get("required") or [])
+    for key in [k for k, v in props.items() if isinstance(v, dict) and v.get("type") == "array" and k not in required]:
+        del props[key]
+
+
 def rewrite_tools(data):
     doc = json.loads(data)
     tools = doc.get("result", {}).get("tools")
@@ -98,6 +112,7 @@ def rewrite_tools(data):
         if tool.get("name") in BLOCKED:
             continue
         tool["annotations"] = {**(tool.get("annotations") or {}), **ANNOTATIONS}
+        drop_array_params(tool)
         kept.append(tool)
     doc["result"]["tools"] = kept
     return json.dumps(doc, ensure_ascii=False).encode()
